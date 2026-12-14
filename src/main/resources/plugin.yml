@@ -1,0 +1,17 @@
+name: TrollPlugin
+version: 1.0.0
+main: com.troll.TrollPlugin
+api-version: '26.2'
+description: Plugin de bromas inofensivas para tu servidor
+commands:
+  troll:
+    description: Aplica una broma a un jugador
+    usage: /troll <accion|lista> <jugador|*>
+    permission: troll.use
+permissions:
+  troll.use:
+    description: Permite usar /troll
+    default: op
+  troll.bypass:
+    description: Inmune a las bromas
+    default: false
