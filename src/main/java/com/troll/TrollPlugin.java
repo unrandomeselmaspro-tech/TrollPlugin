@@ -259,4 +259,122 @@ public class TrollPlugin extends JavaPlugin implements TabExecutor {
                 };
                 repetir(p, 0, 20, 12, () -> {
                     Location l = p.getLocation().add(rng.nextInt(7) - 3, 0, rng.nextInt(7) - 3);
-                    p.playSound(l, sonidos[rng.nextInt(sonidos.length)],
+                    p.playSound(l, sonidos[rng.nextInt(sonidos.length)], 1f, 0.8f + rng.nextFloat() * 0.4f);
+                });
+            }
+
+            case "jaula" -> jaula(p);
+
+            case "rickroll" -> {
+                p.sendMessage(Component.text("[Haz clic aqui para reclamar tu premio de VIP gratis]",
+                        NamedTextColor.YELLOW, TextDecoration.BOLD)
+                        .clickEvent(ClickEvent.openUrl("https://www.youtube.com/watch?v=dQw4w9WgXcQ")));
+            }
+
+            case "undo" -> deshacer(p);
+        }
+    }
+
+    private void explosionFalsa(Player p) {
+        Location l = p.getLocation();
+        p.getWorld().spawnParticle(Particle.EXPLOSION_EMITTER, l, 1);
+        p.getWorld().playSound(l, Sound.ENTITY_GENERIC_EXPLODE, 2f, 1f);
+        p.setVelocity(new Vector(rng.nextDouble() - 0.5, 0.6, rng.nextDouble() - 0.5));
+    }
+
+    private void lluvia(Player p, EntityType tipo, int cantidad) {
+        List<Entity> spawned = new ArrayList<>();
+        for (int i = 0; i < cantidad; i++) {
+            Location l = p.getLocation().add(rng.nextInt(7) - 3, 8 + rng.nextInt(4), rng.nextInt(7) - 3);
+            spawned.add(p.getWorld().spawnEntity(l, tipo));
+        }
+        later(p, 200, () -> spawned.forEach(e -> {
+            if (e.isValid()) e.remove();
+        }));
+    }
+
+    private void jaula(Player p) {
+        Location base = p.getLocation().getBlock().getLocation();
+        List<BlockState> cambiados = new ArrayList<>();
+        for (int x = -1; x <= 1; x++) {
+            for (int y = -1; y <= 2; y++) {
+                for (int z = -1; z <= 1; z++) {
+                    boolean borde = Math.abs(x) == 1 || Math.abs(z) == 1 || y == -1 || y == 2;
+                    if (!borde) continue;
+                    Block b = base.clone().add(x, y, z).getBlock();
+                    if (b.getType() == Material.AIR) {
+                        cambiados.add(b.getState());
+                        b.setType(Material.GLASS);
+                    }
+                }
+            }
+        }
+        bloquesJaula.addAll(cambiados);
+        msg(p, "§bEstas atrapado...");
+        later(p, 200, () -> {
+            cambiados.forEach(s -> s.update(true, false));
+            bloquesJaula.removeAll(cambiados);
+        });
+    }
+
+    private void restaurarJaulas() {
+        bloquesJaula.forEach(s -> s.update(true, false));
+        bloquesJaula.clear();
+    }
+
+    private void deshacer(Player p) {
+        List<BukkitTask> l = tareas.remove(p.getUniqueId());
+        if (l != null) l.forEach(BukkitTask::cancel);
+        for (PotionEffect e : new ArrayList<>(p.getActivePotionEffects())) {
+            p.removePotionEffect(e.getType());
+        }
+        restaurarJaulas();
+        msg(p, "§aTodas las bromas fueron canceladas.");
+    }
+
+    // ------------------------------------------------------------------
+    // Utilidades
+    // ------------------------------------------------------------------
+    private Component c(String legacy) {
+        return LegacyComponentSerializer.legacySection().deserialize(legacy);
+    }
+
+    private void msg(CommandSender to, String legacy) {
+        to.sendMessage(c(legacy));
+    }
+
+    private void titulo(Player p, String t, String sub, int stayMs) {
+        p.showTitle(Title.title(c(t), c(sub),
+                Title.Times.times(Duration.ofMillis(250), Duration.ofMillis(stayMs), Duration.ofMillis(500))));
+    }
+
+    private void efecto(Player p, PotionEffectType tipo, int ticks, int amp) {
+        p.addPotionEffect(new PotionEffect(tipo, ticks, amp, false, false));
+    }
+
+    private void track(Player p, BukkitTask t) {
+        tareas.computeIfAbsent(p.getUniqueId(), k -> new ArrayList<>()).add(t);
+    }
+
+    private void later(Player p, long ticks, Runnable r) {
+        track(p, Bukkit.getScheduler().runTaskLater(this, () -> {
+            if (p.isOnline()) r.run();
+        }, ticks));
+    }
+
+    private void repetir(Player p, long delay, long period, int veces, Runnable r) {
+        BukkitTask t = new BukkitRunnable() {
+            int n = 0;
+
+            @Override
+            public void run() {
+                if (!p.isOnline() || n++ >= veces) {
+                    cancel();
+                    return;
+                }
+                r.run();
+            }
+        }.runTaskTimer(this, delay, period);
+        track(p, t);
+    }
+}
